@@ -6,22 +6,68 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 20
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 17
       - run: npm install
       - run: npx cap add android
       - run: npx cap sync android
-      # Eigen app-icoon: oude icoontjes vervangen door die uit de map icon-res
-      - run: |
-          find android/app/src/main/res -name 'ic_launcher*.webp' -delete
-          cp -r icon-res/. android/app/src/main/res/
-      # Vaste handtekeningsleutel: zo kun je latere versies gewoon over de oude heen installeren
+      - name: Eigen app-icoon maken (overgeslagen als icon-bg.png en icon-fg.png ontbreken)
+        run: |
+          if [ -f icon-bg.png ] && [ -f icon-fg.png ]; then
+            pip install -q pillow || pip install -q --break-system-packages pillow
+            python3 - <<'PY'
+          from PIL import Image, ImageDraw
+          import os
+          res = 'android/app/src/main/res'
+          for r, _, fs in os.walk(res):
+              for f in fs:
+                  if f.startswith('ic_launcher') and f.endswith('.webp'):
+                      os.remove(os.path.join(r, f))
+          bg = Image.open('icon-bg.png').convert('RGBA')
+          fg = Image.open('icon-fg.png').convert('RGBA')
+          def scaled(s):
+              n = int(1024 * s)
+              f = fg.resize((n, n), Image.LANCZOS)
+              c = Image.new('RGBA', (1024, 1024), (0, 0, 0, 0))
+              c.paste(f, ((1024 - n) // 2, (1024 - n) // 2), f)
+              return c
+          fg_adaptive = scaled(0.94)
+          legacy = Image.alpha_composite(bg, scaled(1.22))
+          def mask(size, kind):
+              S = size * 4
+              m = Image.new('L', (S, S), 0)
+              d = ImageDraw.Draw(m)
+              if kind == 'round':
+                  d.ellipse((0, 0, S - 1, S - 1), fill=255)
+              else:
+                  d.rounded_rectangle((0, 0, S - 1, S - 1), radius=int(S * 0.22), fill=255)
+              return m.resize((size, size), Image.LANCZOS)
+          dens = {'mdpi': (48, 108), 'hdpi': (72, 162), 'xhdpi': (96, 216), 'xxhdpi': (144, 324), 'xxxhdpi': (192, 432)}
+          for d, (ls, al) in dens.items():
+              p = f'{res}/mipmap-{d}'
+              os.makedirs(p, exist_ok=True)
+              for name, kind in (('ic_launcher', 'sq'), ('ic_launcher_round', 'round')):
+                  im = legacy.resize((ls, ls), Image.LANCZOS)
+                  out = Image.new('RGBA', (ls, ls), (0, 0, 0, 0))
+                  out.paste(im, (0, 0), mask(ls, kind))
+                  out.save(f'{p}/{name}.png')
+              bg.convert('RGB').resize((al, al), Image.LANCZOS).save(f'{p}/xp_icon_bg.png')
+              fg_adaptive.resize((al, al), Image.LANCZOS).save(f'{p}/xp_icon_fg.png')
+          os.makedirs(f'{res}/mipmap-anydpi-v26', exist_ok=True)
+          xml = '<?xml version="1.0" encoding="utf-8"?>\n<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n    <background android:drawable="@mipmap/xp_icon_bg"/>\n    <foreground android:drawable="@mipmap/xp_icon_fg"/>\n</adaptive-icon>\n'
+          for n in ('ic_launcher.xml', 'ic_launcher_round.xml'):
+              open(f'{res}/mipmap-anydpi-v26/{n}', 'w').write(xml)
+          print('Icoon gemaakt')
+          PY
+          else
+            echo "Geen icon-bg.png / icon-fg.png gevonden: het standaard icoon blijft staan"
+          fi
       - run: mkdir -p ~/.android && cp debug.keystore ~/.android/debug.keystore
       - run: chmod +x android/gradlew && cd android && ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
