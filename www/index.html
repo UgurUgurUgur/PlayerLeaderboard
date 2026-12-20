@@ -65,6 +65,16 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--b);outline-offs
 .ed .ic{width:1.05em;height:1.05em}
 .nmr input{width:100%;padding:.35em .6em;font-weight:700;font-size:1.05em}
 .x{flex:none;align-self:flex-start;background:none;border:0;color:inherit;opacity:.55;font:inherit;cursor:pointer;padding:2px}
+.card{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"nm nm x" "av bar pm" "xp xp pm";column-gap:14px;row-gap:14px}
+.card .info{display:contents}
+.card .nmr{grid-area:nm;min-width:0}
+.card .nm{white-space:normal;overflow:hidden;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.15;flex:0 1 auto}
+.card .avw{grid-area:av}
+.card .bar{grid-area:bar;margin-top:0}
+.card .xp{grid-area:xp;margin-top:.5em;justify-content:space-between;align-items:baseline;gap:.2em .8em}
+.card .xp .xv{display:flex;align-items:center;gap:.4em}
+.card .pm{grid-area:pm;align-self:center}
+.card .x{grid-area:x;align-self:start;justify-self:end}
 .bump{animation:bump .5s}
 @keyframes bump{20%{transform:scale(1.05) rotate(-1.5deg)}40%{transform:scale(1.05) rotate(1.5deg)}60%{transform:scale(1.03) rotate(-1deg)}}
 .shake{animation:shk .5s}
@@ -163,6 +173,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const lvl=x=>Math.floor(x/PER)+1,$=s=>document.querySelector(s),th=()=>T[S.theme],xi=()=>ic(th().xi);
 const sorted=()=>[...S.members].sort((a,b)=>b.xp-a.xp||a.name.localeCompare(b.name));
 const aic=m=>AVI[(m.av||0)%AVI.length];
+const xph=m=>`<span class="xv">${xi()} <b>${m.xp}</b> XP</span><span class="xn">nog ${PER-m.xp%PER} voor LV ${lvl(m.xp)+1}</span>`;
 const avh=m=>m.ph?`<img src="${m.ph}" alt="">`:ic(aic(m));
 const total=()=>S.members.reduce((a,m)=>a+m.xp,0);
 let AC;const CP=window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform()?window.Capacitor.Plugins:null;
@@ -196,7 +207,7 @@ function card(mm){
  const d=document.createElement('div');d.className='card';d.id='c'+mm.id;
  const p=mm.xp%PER;
  d.innerHTML=`<div class="avw"><div class="av" title="Tik om van icoon te wisselen">${avh(mm)}<small>LV ${lvl(mm.xp)}</small></div><button class="cam" aria-label="Foto kiezen voor ${esc(mm.name)}">${ic('camera')}</button>${mm.ph?`<button class="rmph" aria-label="Foto verwijderen">${ic('x')}</button>`:''}</div>
- <div class="info"><div class="nmr"><div class="nm" title="Tik om de naam te wijzigen">${esc(mm.name)}</div><button class="ed" aria-label="Naam van ${esc(mm.name)} wijzigen">${ic('pencil')}</button></div><div class="bar"><i style="width:${p}%"></i></div><div class="xp">${xi()} <b>${mm.xp}</b> XP · nog ${PER-p} voor LV ${lvl(mm.xp)+1}</div></div>
+ <div class="info"><div class="nmr"><div class="nm" title="Tik om de naam te wijzigen">${esc(mm.name)}</div><button class="ed" aria-label="Naam van ${esc(mm.name)} wijzigen">${ic('pencil')}</button></div><div class="bar"><i style="width:${p}%"></i></div><div class="xp">${xph(mm)}</div></div>
  <div class="pm"><button class="btn plus" aria-label="Geef ${STEP} XP aan ${esc(mm.name)}">+${STEP}</button><button class="btn ghost min" aria-label="Haal ${STEP} XP af bij ${esc(mm.name)}">−${STEP}</button></div><button class="x" aria-label="Verwijder ${esc(mm.name)}">${ic('x')}</button>`;
  d.querySelector('.plus').onclick=e=>give(mm,e);
  d.querySelector('.min').onclick=e=>take(mm,e);
@@ -226,7 +237,7 @@ function give(mm,e){
  const old=lvl(mm.xp);mm.xp+=STEP;save();coin();
  const d=$('#c'+mm.id),p=mm.xp%PER;
  d.querySelector('.bar i').style.width=(p===0?100:p)+'%';
- d.querySelector('.xp').innerHTML=`${xi()} <b>${mm.xp}</b> XP · nog ${PER-p} voor LV ${lvl(mm.xp)+1}`;
+ d.querySelector('.xp').innerHTML=xph(mm);
  d.querySelector('.av small').textContent='LV '+lvl(mm.xp);
  $('#tot').textContent=total();
  d.classList.remove('bump');void d.offsetWidth;d.classList.add('bump');
@@ -246,7 +257,7 @@ function take(mm,e){
  mm.xp=Math.max(0,mm.xp-STEP);save();snd('sub');
  const p=mm.xp%PER;
  d.querySelector('.bar i').style.width=p+'%';
- d.querySelector('.xp').innerHTML=`${xi()} <b>${mm.xp}</b> XP · nog ${PER-p} voor LV ${lvl(mm.xp)+1}`;
+ d.querySelector('.xp').innerHTML=xph(mm);
  d.querySelector('.av small').textContent='LV '+lvl(mm.xp);
  $('#tot').textContent=total();
  d.classList.remove('bump');void d.offsetWidth;d.classList.add('bump');
